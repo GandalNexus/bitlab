@@ -1,17 +1,5 @@
 'use client';
 
-/**
- * Panneau "Mes missions GandalNexus" — espace dédié dans BitLab au suivi
- * des tentatives de l'apprenant (actives + historique récent).
- *
- * Nécessite un sessionToken valide (émis au verify-launch-token). Si
- * l'utilisateur n'est pas identifié, le panneau invite à se connecter via
- * BitQuest. Fetch cross-origin via /api/bitlab/me/attempts.
- *
- * Refresh toutes les 60s en background (couvre les transitions
- * server-side COMPLETED/FAILED sans forcer l'user à refresh).
- */
-
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -112,9 +100,6 @@ export function GandalNexusMissionsPanel() {
   const theme = useThemeStore((s) => s.theme);
   const bitquestUrl = appendThemeToUrl(getBitquestUrl(), theme);
 
-  // Considère le token expiré 30s avant son exp réel (clock skew tolérant).
-  // `now` dans un state local pour que ESLint react-hooks/purity accepte
-  // (Date.now() direct serait flagué comme impur dans le render).
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const iv = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -135,7 +120,6 @@ export function GandalNexusMissionsPanel() {
     retry: 1,
   });
 
-  // Pas de session → inviter à se connecter.
   if (!sessionAlive) {
     return (
       <section aria-label={t('Mes missions GandalNexus')}>

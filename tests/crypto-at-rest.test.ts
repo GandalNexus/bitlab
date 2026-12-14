@@ -37,7 +37,6 @@ describe('encryptWithPassphrase / decryptWithPassphrase', () => {
     const a = await encryptWithPassphrase(MNEMONIC_12, 'pw');
     const b = await encryptWithPassphrase(MNEMONIC_12, 'pw');
     expect(a).not.toBe(b);
-    // Mais tous deux déchiffrent vers la même plaintext.
     expect(await decryptWithPassphrase(a, 'pw')).toBe(MNEMONIC_12);
     expect(await decryptWithPassphrase(b, 'pw')).toBe(MNEMONIC_12);
   });
@@ -63,7 +62,6 @@ describe('encryptWithPassphrase / decryptWithPassphrase', () => {
   });
 
   it('refuse une version non supportée', async () => {
-    // Fabrique un blob v2 artificiellement.
     const blob = await encryptWithPassphrase(MNEMONIC_12, 'pw');
     const parts = blob.split('.');
     parts[0] = '2';
@@ -74,10 +72,6 @@ describe('encryptWithPassphrase / decryptWithPassphrase', () => {
   it('refuse un ciphertext altéré (tag AES-GCM invalide)', async () => {
     const blob = await encryptWithPassphrase(MNEMONIC_12, 'pw');
     const parts = blob.split('.');
-    // Flip le PREMIER caractère du ciphertext : il encode les 6 bits de poids
-    // fort du premier octet, donc l'octet change toujours et le tag GCM
-    // échoue de façon déterministe. (Le dernier caractère serait ambigu :
-    // ses bits de bourrage base64 peuvent être ignorés au décodage.)
     const ct = parts[3];
     parts[3] = (ct[0] === 'a' ? 'b' : 'a') + ct.slice(1);
     const altered = parts.join('.');
@@ -105,7 +99,7 @@ describe('isEncryptedBlob', () => {
   });
 
   it("rejette un blob commençant par '1.' mais incomplet", () => {
-    expect(isEncryptedBlob('1.abc.def')).toBe(false); // seulement 3 parties
-    expect(isEncryptedBlob('1...')).toBe(false); // parties vides
+    expect(isEncryptedBlob('1.abc.def')).toBe(false);
+    expect(isEncryptedBlob('1...')).toBe(false);
   });
 });

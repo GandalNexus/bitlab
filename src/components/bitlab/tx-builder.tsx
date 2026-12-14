@@ -946,7 +946,6 @@ export function TxBuilder() {
   const [signedFp, setSignedFp] = useState('');
   const [walletId, setWalletId] = useState<string | null>(null);
 
-  // LOT 76 : filtre les locked (tx-builder signe → privateKeyHex requis).
   const netWallets = useMemo(
     () => wallets.filter((w): w is LabWallet => (w.network ?? DEFAULT_NET) === net && !isLocked(w)),
     [wallets, net],
@@ -1090,9 +1089,6 @@ export function TxBuilder() {
               }}
               onBroadcasted={(txid) => {
                 setLastTxid(txid);
-                // Expose le txid à une éventuelle mission BitQuest active.
-                // No-op si aucune mission n'est en cours — le store est
-                // isolé du state persisté.
                 useBitquestMissionStore.getState().setLastTxid(txid);
               }}
             />

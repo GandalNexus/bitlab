@@ -18,8 +18,6 @@ const inconsolata = Inconsolata({
   display: 'swap',
 });
 
-// Police display GandalNexus — identité visuelle partagée avec BitQuest
-// (utilisée sur le wordmark BITLAB, les titres de section et les badges de niveau).
 const orbitron = Orbitron({
   variable: '--font-orbitron',
   subsets: ['latin'],

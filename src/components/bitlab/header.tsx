@@ -61,8 +61,6 @@ export function LabHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }) 
           <Menu className="h-5 w-5" />
         </button>
 
-        {/* Logo + pillule restaurés (ff4f8b3 les avait retirés avec le
-            wordmark) — BrandMark n'affiche plus le wordmark « BITLAB ». */}
         <BrandMark responsive />
 
         <div className="ml-auto flex items-center gap-2">
@@ -150,18 +148,6 @@ export function LabHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }) 
   );
 }
 
-/**
- * Badge d'identité GandalNexus (LOT 3 + LOT 6 + LOT 9).
- *
- * Deux états visuels :
- *   - connecté → dropdown @pseudo avec actions « Ouvrir BitQuest »,
- *     « Déconnexion locale » et « Déconnexion globale ».
- *   - identification en cours → chip avec Loader2.
- *
- * Le bouton « Se connecter » (SSO top-level, LOT 7) a été retiré du
- * header sur demande : plus de point d'entrée de connexion manuel,
- * seul le SSO silencieux (silent-sso.ts) peut peupler le badge.
- */
 function GandalNexusUserBadge() {
   const { t } = useT();
   const user = useBitquestUserStore((s) => s.user);
@@ -206,8 +192,6 @@ function GandalNexusUserBadge() {
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
-              // BitQuest non configuré : pas d'endpoint logout global,
-              // on retombe sur une déconnexion locale sans navigation.
               if (!isBitquestConfigured()) {
                 clearUser();
                 return;
@@ -238,7 +222,5 @@ function GandalNexusUserBadge() {
     );
   }
 
-  // Pas d'utilisateur identifié : aucun bouton de connexion dans le
-  // header (retrait demandé) — on ne rend rien.
   return null;
 }

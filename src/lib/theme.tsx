@@ -7,10 +7,6 @@ export type Theme = 'dark' | 'light';
 
 export const THEME_KEY = 'bitlab-theme';
 
-/**
- * Lit `?theme=dark|light` dans l'URL courante — propagé par BitQuest lors
- * d'une navigation cross-origin.
- */
 function readThemeFromQuery(): Theme | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -21,7 +17,6 @@ function readThemeFromQuery(): Theme | null {
   }
 }
 
-/** Retire `?theme=` de l'URL affichée après application. */
 function stripThemeFromUrl(): void {
   if (typeof window === 'undefined') return;
   try {
@@ -36,14 +31,6 @@ function stripThemeFromUrl(): void {
   }
 }
 
-/**
- * Ajoute `?theme=<current>` à une URL cross-origin. Utilisé sur chaque lien
- * sortant vers BitQuest pour conserver le mode sombre/clair côté cible.
- *
- * ⚠️ `new URL(absolute)` est appelé sans base pour produire une sortie
- * identique SSR/client (évite un mismatch d'hydratation : `new URL` normalise
- * `http://host:3000` en `http://host:3000/`, le fallback string ne le fait pas).
- */
 export function appendThemeToUrl(url: string, theme: Theme): string {
   try {
     const u = new URL(url);
@@ -86,7 +73,6 @@ export const useThemeStore = create<ThemeState>((set) => ({
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
-    // 1. Priorité au hint URL (?theme=…) venu de BitQuest.
     const hint = readThemeFromQuery();
     if (hint) {
       try {
@@ -97,7 +83,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       stripThemeFromUrl();
       return;
     }
-    // 2. Sinon, préférence persistée.
     let stored: string | null = null;
     try {
       stored = localStorage.getItem(THEME_KEY);
@@ -111,13 +96,5 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/**
- * Script anti-FOUC injecté en premier dans le <body> (cf. layout.tsx).
- *
- * Priorité :
- *   1. `?theme=` dans l'URL (prend le dessus pour cohérence cross-origin).
- *   2. localStorage `bitlab-theme`.
- *   3. default dark (HTML classé `dark` déjà).
- */
 export const THEME_BOOT_SCRIPT =
   "(function(){try{var q=null;try{q=new URLSearchParams(window.location.search).get('theme');}catch(e){}var t=(q==='dark'||q==='light')?q:localStorage.getItem('bitlab-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.style.colorScheme='light';}else if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}}catch(e){}})();";

@@ -21,29 +21,8 @@ import { selectCurrentProofValue, useBitquestMissionStore } from '@/lib/bitquest
 import { useBitquestUserStore } from '@/lib/bitquest-user-store';
 import { cn } from '@/lib/utils';
 
-/**
- * Délai d'affichage du loader avant redirection vers BitQuest.
- * Court mais suffisant pour que l'apprenant voie "Preuve envoyée…"
- * et comprenne la transition. 400ms est le seuil de perception
- * immédiate/non-immédiate standard UX.
- */
 const SUBMIT_FEEDBACK_MS = 400;
 
-/**
- * Bannière affichée en haut de l'app quand une mission BitQuest est
- * active. Elle rappelle le contexte (quête, type de preuve, réseau),
- * et propose un bouton « Terminer et renvoyer la preuve » qui redirige
- * l'apprenant vers BitQuest avec la valeur capturée par le module
- * pertinent (lastTxid pour TX, lastBolt11 pour INVOICE, …).
- *
- * Le bouton est désactivé tant que la preuve n'est pas disponible
- * dans le store ; un hint explicatif est affiché à la place.
- *
- * Phase submitting (I3) : au clic "Terminer", on passe dans un état
- * visuel "retour vers BitQuest" (spinner + message) pendant ~400ms
- * avant la redirection effective. Évite l'effet "flash" où l'URL
- * change sans feedback utilisateur.
- */
 export function BitquestMissionBanner() {
   const { t } = useT();
   const mission = useBitquestMissionStore((s) => s.mission);
@@ -57,7 +36,6 @@ export function BitquestMissionBanner() {
 
   if (!mission) return null;
 
-  // Masquée par l'utilisateur → petit pill flottant pour rouvrir.
   if (isCollapsed) {
     return (
       <div className="pointer-events-none fixed right-4 bottom-4 z-50 sm:right-6 sm:bottom-6">
@@ -94,10 +72,6 @@ export function BitquestMissionBanner() {
     if (!ready || !proofValue || submitting) return;
     const url = buildReturnUrl(mission, proofValue);
     setSubmitting(true);
-    // Court délai pour laisser l'utilisateur voir le feedback
-    // "Preuve envoyée, retour vers BitQuest…" avant la navigation.
-    // setTimeout est préférable à requestIdleCallback ici : on veut
-    // un délai déterministe, pas opportuniste.
     window.setTimeout(() => {
       window.location.href = url;
     }, SUBMIT_FEEDBACK_MS);

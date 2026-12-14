@@ -210,7 +210,7 @@ describe('windowStatus (règle BIP 94 + tips futuristes)', () => {
 
 describe('moteur JS de secours (public/miner/js-engine.js)', () => {
   it('retrouve le nonce genesis et égale node:crypto', async () => {
-    // @ts-expect-error module JS brut servi hors bundler (sans types)
+    // @ts-expect-error
     const { mineBatchJS, sha256dJS } = await import('../public/miner/js-engine.js');
     const header76 = hex.decode(GENESIS_HEADER.slice(0, 152));
     const target = compactBitsToTarget(MIN_DIFF_BITS);

@@ -610,13 +610,6 @@ impl LnLab {
                                 put_bool(&obj, "isReady", c.is_channel_ready);
                                 put_bool(&obj, "isUsable", c.is_usable);
                                 put_bool(&obj, "isAnnounced", c.is_announced);
-                                // Short channel ID (scid) — identifiant Lightning
-                                // block×tx×vout. Expose l'u64 brut et ses trois
-                                // composantes décomposées (format attendu par
-                                // BitQuest `/api/bitlab/proof` kind=CHANNEL).
-                                // Fallback sur les scid alias si le vrai scid
-                                // n'est pas encore annoncé (canal privé ou
-                                // confirmation pas atteinte).
                                 if let Some(scid) = c
                                         .short_channel_id
                                         .or(c.outbound_scid_alias)

@@ -20,17 +20,8 @@ import { useBitquestMission } from '@/lib/use-bitquest-mission';
 import { useSilentSso } from '@/lib/silent-sso';
 import { cn } from '@/lib/utils';
 
-/**
- * Sous-composant isolé pour l'amorçage mission BitQuest + SSO silent.
- * Vit sous une Suspense boundary car useSearchParams() impose ce contrat
- * en App Router. Rend `null` — c'est un pur effet (store Zustand +
- * bascule onglet + redirect SSO éventuel).
- */
 function BitquestMissionBoot({ onTab }: { onTab: (tab: TabId) => void }) {
   useBitquestMission((t) => onTab(t as TabId));
-  // SSO silent : vérifie passivement si l'utilisateur a déjà une session
-  // BitQuest et l'amorce sans action manuelle. No-op si une mission est
-  // en cours (useBitquestMission prend le dessus).
   useSilentSso();
   return null;
 }
@@ -57,7 +48,6 @@ export default function BitLabPage() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Fond étoilé GandalNexus (mode sombre uniquement, pointer-events none) */}
       <div aria-hidden className="starfield" />
 
       <div className="relative z-10 flex min-h-screen flex-col">

@@ -1,28 +1,3 @@
-/**
- * Chiffrement at-rest des secrets wallet (TECHNICAL-DEBT.md §2).
- *
- * Objectif v1 : permettre de chiffrer mnemonic + WIF + privateKeyHex
- * avant de les écrire dans IndexedDB. Clé dérivée d'une passphrase
- * utilisateur via PBKDF2-HMAC-SHA256 (310 000 itérations, cf. OWASP
- * 2023), chiffrement symétrique via AES-GCM.
- *
- * Non-objectifs v1 :
- *   - Protection contre un attaquant qui a déjà exécution JS (XSS,
- *     malware) → une fois la passphrase saisie, la clé est en mémoire.
- *     Mitigation : TTL en mémoire, prompt re-saisie après N minutes.
- *   - WebAuthn / clé hardware → reporté LOT ultérieur.
- *   - Rotation de passphrase → requiert UI dédiée (déchiffrer avec
- *     ancienne puis rechiffrer avec nouvelle), prévue mais pas v1.
- *
- * Format binaire du blob chiffré (base64url concaténés, séparés par
- * `.`) : `<version>.<salt>.<iv>.<ciphertext>`
- *   - version : 1 octet (`1` pour PBKDF2-SHA256 310k + AES-GCM-256)
- *   - salt    : 16 octets random (PBKDF2)
- *   - iv      : 12 octets random (AES-GCM nonce)
- *   - ct      : ciphertext + tag 16 octets (format AES-GCM standard
- *               WebCrypto)
- */
-
 const VERSION = 1;
 const PBKDF2_ITERATIONS = 310_000;
 const PBKDF2_HASH = 'SHA-256';
@@ -30,7 +5,6 @@ const KEY_LENGTH_BITS = 256;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 
-/** Base64url (sans padding) encode/decode. */
 function b64urlEncode(bytes: Uint8Array): string {
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
@@ -46,10 +20,6 @@ function b64urlDecode(str: string): Uint8Array {
 }
 
 async function getSubtle(): Promise<SubtleCrypto> {
-  // `crypto.subtle` est disponible dans tous les navigateurs modernes
-  // ainsi qu'en Node 16+ (via `node:crypto` ou globalThis.crypto). Si
-  // l'env en est dépourvu, on refuse de chiffrer plutôt que de produire
-  // un ciphertext faible — sécurité fail-closed.
   const subtle = (globalThis.crypto ?? (await import('node:crypto')).webcrypto).subtle;
   if (!subtle) {
     throw new Error('Web Crypto API indisponible — chiffrement impossible.');
@@ -80,11 +50,6 @@ async function deriveKey(
   );
 }
 
-/**
- * Chiffre une chaîne (mnemonic / WIF / hex) avec une passphrase.
- * Retourne un blob encodé base64url prêt à être stocké en IndexedDB.
- * Jette si la passphrase est vide ou si Web Crypto est absent.
- */
 export async function encryptWithPassphrase(
   plaintext: string,
   passphrase: string,
@@ -106,11 +71,6 @@ export async function encryptWithPassphrase(
   return [VERSION.toString(), b64urlEncode(salt), b64urlEncode(iv), b64urlEncode(ct)].join('.');
 }
 
-/**
- * Déchiffre un blob produit par `encryptWithPassphrase`.
- * Jette si la passphrase est incorrecte, le blob est corrompu, ou la
- * version n'est pas supportée.
- */
 export async function decryptWithPassphrase(blob: string, passphrase: string): Promise<string> {
   if (passphrase.length === 0) {
     throw new Error('Passphrase vide — refus de déchiffrer.');
@@ -138,16 +98,10 @@ export async function decryptWithPassphrase(blob: string, passphrase: string): P
     );
     return new TextDecoder().decode(pt);
   } catch {
-    // AES-GCM invalide le tag si clé incorrecte ou ciphertext altéré.
-    // On relance une erreur stable pour l'UI (évite de leak de détails).
     throw new Error('Déchiffrement échoué — passphrase incorrecte ou blob altéré.');
   }
 }
 
-/**
- * Détecte si une string ressemble à un blob chiffré v1 (sans tenter
- * de déchiffrer). Utile pour migrer les wallets historiques en clair.
- */
 export function isEncryptedBlob(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   if (!value.startsWith(`${VERSION}.`)) return false;

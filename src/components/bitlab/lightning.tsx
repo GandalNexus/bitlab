@@ -360,8 +360,6 @@ function FundingBridge({
   const [walletId, setWalletId] = useState<string>('');
   const [busy, setBusy] = useState(false);
 
-  // LOT 76 : lightning channel ouvre une TX de funding → requiert
-  // privateKeyHex. Filtre les wallets locked.
   const usable = wallets.filter(
     (w): w is LabWallet => (w.network ?? DEFAULT_NET) === net && !isLocked(w),
   );
@@ -505,8 +503,6 @@ function ChannelsView({ st, scids }: { st: LnLabStatus; scids: Record<string, st
   const [opening, setOpening] = useState(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const channels = st.channelsA;
-  // Mission CHANNEL BitQuest : active le CTA « Soumettre » sur chaque canal
-  // prêt dont scidFormatted est connu (alias ou short_channel_id annoncé).
   const bitquestMission = useBitquestMissionStore((s) => s.mission);
   const theme = useThemeStore((s) => s.theme);
 
@@ -530,10 +526,6 @@ function ChannelsView({ st, scids }: { st: LnLabStatus; scids: Record<string, st
       description: t('Redirection vers BitQuest pour vérifier le canal.'),
     });
     const url = appendThemeToUrl(buildReturnUrl(bitquestMission, scid), theme);
-    // Navigation top-level : conserve la session BitQuest (cookies SameSite=Lax).
-    // `assign` au lieu d'une affectation directe `window.location.href = …`
-    // pour satisfaire la règle `react-hooks/immutability` et expliciter que
-    // c'est un effet de bord navigation volontaire.
     window.location.assign(url);
   };
 
@@ -800,7 +792,6 @@ function Bolt11Panel({ st }: { st: LnLabStatus }) {
       if (!Number.isInteger(sats) || sats <= 0) throw new Error(t('Montant invalide.'));
       const bolt11str = await lnLab.createInvoice(payeeNode, sats * 1000, memo, 3600);
       setInvoice(bolt11str);
-      // Expose au banner mission BitQuest (kind=INVOICE)
       useBitquestMissionStore.getState().setLastBolt11(bolt11str);
       toast({
         title: t('Facture créée'),

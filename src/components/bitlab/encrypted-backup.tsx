@@ -23,27 +23,6 @@ import {
   isEncryptedBlob,
 } from '@/lib/bitcoin/crypto-at-rest';
 
-/**
- * Backup chiffré d'un wallet — LOT 20.
- *
- * Objectif v1 : donner à l'utilisateur un moyen concret de sortir un
- * snapshot chiffré de son wallet (mnemonic + WIF + privateKeyHex) qu'il
- * peut stocker hors du navigateur (gestionnaire de mots de passe, cold
- * storage, email à soi-même). Le wallet reste dans IndexedDB en clair
- * tant qu'un LOT futur ne gèrera pas la migration complète.
- *
- * Flow :
- *   1. User clique « Backup chiffré ».
- *   2. Saisit une passphrase (et la confirme).
- *   3. On chiffre `{ mnemonic, wif, privateKeyHex, address, type,
- *      derivationPath, createdAt }` dans un blob JSON → base64url via
- *      crypto-at-rest.
- *   4. Télécharge un fichier `bitlab-backup-<id>-<date>.enc`.
- *   5. User peut re-tester en collant le blob + passphrase dans le même
- *      dialog → « Test déchiffrement » affiche "OK" sans révéler
- *      la plaintext.
- */
-
 interface BackupPayload {
   v: 1;
   walletId: string;

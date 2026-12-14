@@ -90,11 +90,6 @@ function TypeSelector({ value, onChange }: { value: AddrType; onChange: (t: Addr
   );
 }
 
-/**
- * Affiché quand `useActiveWallet()` renvoie null parce que le wallet
- * sélectionné est verrouillé et sans session unlock active (LOT 76).
- * Donne le contexte + bouton Déverrouiller via WalletLockButton.
- */
 function ActiveWalletLockedCard() {
   const { t } = useT();
   const meta = useActiveWalletMeta();

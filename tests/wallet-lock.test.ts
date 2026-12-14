@@ -8,7 +8,6 @@ describe('lock / unlock wallet (LOT 72)', () => {
     const locked = await lockWallet(original, 'passphrase-10-chars');
     expect(isLocked(locked)).toBe(true);
     expect(locked.encryptedBlob).toMatch(/^1\./);
-    // Address + pubkey restent en clair
     expect(locked.address).toBe(original.address);
     expect(locked.publicKeyHex).toBe(original.publicKeyHex);
 
@@ -33,7 +32,6 @@ describe('lock / unlock wallet (LOT 72)', () => {
   it('locked wallet ne contient PAS les secrets plaintext', async () => {
     const original = createWallet('segwit', 12);
     const locked = await lockWallet(original, 'passphrase-10-chars');
-    // Serialize pour inspection
     const json = JSON.stringify(locked);
     expect(json).not.toContain(original.privateKeyHex);
     expect(json).not.toContain(original.wif);

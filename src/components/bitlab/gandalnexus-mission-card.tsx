@@ -1,21 +1,5 @@
 'use client';
 
-/**
- * Carte "Mission GandalNexus en cours" (LOT 3).
- *
- * Mise en avant sur le dashboard BitLab : quand une mission BitQuest
- * est active, l'apprenant doit voir immédiatement de quoi il s'agit,
- * où il en est, et comment la terminer. Évite le flou "pourquoi je suis
- * là, déjà ?" après un refresh ou un retour sur l'onglet.
- *
- * Affichage :
- *   - Badge d'intégration ("via GandalNexus") + nom de la quête
- *   - Objectif (kind BitLab) + réseau + temps écoulé depuis le lancement
- *   - Preuve capturée (si une valeur est déjà prête dans le store)
- *   - CTA direct vers le module qui va produire la preuve (via onNavigate)
- *   - État SSO (utilisateur identifié ou pas)
- */
-
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, ExternalLink, FlaskConical, Loader2, User } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -26,7 +10,6 @@ import { useBitquestUserStore } from '@/lib/bitquest-user-store';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-/** Mapping kind → onglet BitLab à ouvrir pour produire la preuve. */
 const KIND_TO_TAB: Record<BitquestKind, string> = {
   TX: 'transactions',
   BLOCK: 'mineur',
@@ -35,7 +18,6 @@ const KIND_TO_TAB: Record<BitquestKind, string> = {
   ADDRESS: 'portefeuille',
 };
 
-/** Hint pédagogique par kind — reprend celui de la bannière pour cohérence. */
 const HINT_BY_KIND: Record<BitquestKind, string> = {
   TX: 'Construis et diffuse une transaction Bitcoin. Le txid sera capturé automatiquement.',
   BLOCK: 'Mine un bloc sur le réseau sélectionné. Le hash sera capturé automatiquement.',
@@ -62,7 +44,6 @@ export function GandalNexusMissionCard({ onNavigate }: { onNavigate: (tab: strin
   const user = useBitquestUserStore((s) => s.user);
   const launchStatus = useBitquestUserStore((s) => s.launchStatus);
 
-  // Temps écoulé mis à jour toutes les 30s (pas la peine de tourner à 1 Hz).
   const [launchedAtMs] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState('0s');
   useEffect(() => {

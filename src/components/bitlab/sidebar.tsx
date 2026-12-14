@@ -215,15 +215,6 @@ export function SidebarNav({
   );
 }
 
-/**
- * Section GandalNexus (LOT 3) — matérialise l'appartenance de BitLab à
- * l'écosystème. Montre :
- *   - La mission en cours (si set) avec badge d'état visuel actif.
- *   - Un lien externe vers BitQuest (dashboard GandalNexus).
- *
- * Section complète masquée en mode "collapsed" iconique pour préserver
- * la lisibilité (les icônes resteraient ambiguës).
- */
 function GandalNexusSection({ collapsed }: { collapsed: boolean }) {
   const { t } = useT();
   const mission = useBitquestMissionStore((s) => s.mission);
@@ -415,8 +406,6 @@ export function BrandMark({
 }) {
   return (
     <div className="flex items-center gap-2">
-      {/* Wordmark « BITLAB » retiré sur demande (v0.4.8) : le logo et la
-          pillule suffisent ; l'aria-label migre sur le logo. */}
       <span role="img" aria-label="BitLab">
         <OrbitMark className="text-foreground h-8 w-8 shrink-0" />
       </span>

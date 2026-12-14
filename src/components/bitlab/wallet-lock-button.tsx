@@ -19,18 +19,6 @@ import { useT } from '@/lib/i18n';
 import { useLabStore } from '@/lib/store';
 import { isLocked, type AnyWallet } from '@/lib/bitcoin/wallet-lock';
 
-/**
- * Bouton Lock / Unlock pour un wallet (LOT 76).
- *
- * - Si wallet en clair → bouton « Verrouiller » (icon Lock emerald).
- *   Prompt passphrase + confirmation, chiffre les secrets, met à
- *   jour le store (le wallet devient LockedWallet dans IndexedDB).
- *
- * - Si wallet locked → bouton « Déverrouiller » (icon Unlock amber).
- *   Prompt passphrase, déchiffre + met en session cache 30 min.
- *   Les actions signantes (TX, mining, LN) voient le wallet comme
- *   déverrouillé via `useActiveWallet()` pendant 30 min.
- */
 export function WalletLockButton({ wallet }: { wallet: AnyWallet }) {
   const { t } = useT();
   const { toast } = useToast();

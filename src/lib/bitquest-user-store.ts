@@ -1,32 +1,11 @@
-/**
- * Store zustand du profil utilisateur BitQuest reçu via launch token.
- *
- * Même pattern que `bitquest-mission-store.ts` : persist sessionStorage,
- * SSR-safe (noopStorage fallback). Scope onglet, survit au refresh.
- *
- * Le profil est consommé par la bannière mission (pour afficher
- * `@pseudo`) et peut l'être par n'importe quel autre composant qui veut
- * personnaliser l'expérience pour l'apprenant identifié.
- */
-
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { BitquestUser } from './bitquest-user';
 
 export interface BitquestUserState {
   user: BitquestUser | null;
-  /**
-   * Statut de l'échange launch token : indique si on a essayé de le
-   * consommer (pour éviter de retenter en boucle au refresh).
-   */
   launchStatus: 'idle' | 'pending' | 'success' | 'error';
   launchError: string | null;
-  /**
-   * Session token émis par BitQuest à la consommation du launch_token.
-   * JWT HS256 aud=bitlab-session, TTL 2h. Utilisé en Authorization:
-   * Bearer pour les appels CORS user-scoped (read-only).
-   * `sessionExpiresAt` en ms epoch (nullable si pas encore de session).
-   */
   sessionToken: string | null;
   sessionExpiresAt: number | null;
   setUser: (user: BitquestUser | null) => void;

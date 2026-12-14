@@ -26,10 +26,6 @@ cp target/wbindgen-out/lnlab.d.ts         "$OUT/lnlab.d.ts"
 cp target/wbindgen-out/lnlab.js           "$OUT/lnlab_bg.js"
 printf '\nexport default wasm_bindgen;\n' >> "$OUT/lnlab_bg.js"
 
-# Embed a short content hash in the loader shim so browsers never serve
-# a stale WASM binary après un rebuild (Cache-Control: no-store + hash param).
-# Utilise `sha256sum` (coreutils / image Rust) ou `shasum -a 256` (macOS) —
-# zéro dépendance Node runtime côté build (l'image Rust n'a pas Node).
 if command -v sha256sum >/dev/null 2>&1; then
   WASM_HASH=$(sha256sum "$OUT/lnlab_bg.wasm" | cut -c1-12)
 elif command -v shasum >/dev/null 2>&1; then

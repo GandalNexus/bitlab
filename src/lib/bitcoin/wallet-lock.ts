@@ -1,27 +1,6 @@
 import type { LabWallet } from './keys';
 import { decryptWithPassphrase, encryptWithPassphrase, isEncryptedBlob } from './crypto-at-rest';
 
-/**
- * Lock / unlock d'un wallet (LOT 72).
- *
- * LOT 18 a livré la crypto AES-GCM via passphrase. LOT 20 a livré un
- * backup opt-in téléchargeable. Mais le wallet reste plaintext dans
- * IndexedDB.
- *
- * LOT 72 ajoute un mode « lock » : les champs sensibles (mnemonic,
- * WIF, privateKeyHex) sont chiffrés in-place dans l'objet persisted.
- * L'adresse + pubkey restent en clair pour que la UI puisse
- * afficher l'identité (QR, balance) sans unlock. Un unlock explicite
- * est requis pour toute opération qui signe (TX, mining).
- *
- * Shape persistée pour un wallet locked :
- *   { id, label, type, source, address, publicKeyHex, createdAt,
- *     locked: true, encryptedBlob: "1.salt.iv.ct" }
- * Shape normale :
- *   LabWallet standard (avec plaintext privateKeyHex/wif/mnemonic).
- */
-
-/** Forme stockée d'un wallet verrouillé. */
 export interface LockedWallet {
   id: string;
   label: string;
@@ -36,18 +15,12 @@ export interface LockedWallet {
   encryptedBlob: string;
 }
 
-/** Union discriminée entre wallet clair et verrouillé. */
 export type AnyWallet = LabWallet | LockedWallet;
 
 export function isLocked(w: AnyWallet): w is LockedWallet {
   return (w as LockedWallet).locked === true;
 }
 
-/**
- * Chiffre les secrets d'un wallet et retourne la forme verrouillée.
- * Les champs sensibles sont concaténés en JSON puis chiffrés en un
- * seul blob — plus simple à gérer que 3 blobs séparés.
- */
 export async function lockWallet(wallet: LabWallet, passphrase: string): Promise<LockedWallet> {
   if (passphrase.length < 10) {
     throw new Error('Passphrase trop courte (≥ 10 caractères).');
@@ -73,13 +46,6 @@ export async function lockWallet(wallet: LabWallet, passphrase: string): Promise
   };
 }
 
-/**
- * Déchiffre un wallet verrouillé et retourne la forme plaintext.
- * Jette si passphrase incorrecte ou blob corrompu.
- *
- * ⚠️ Le résultat ne doit PAS être persisté dans l'IndexedDB — il
- * ne vit qu'en mémoire pour la durée d'une opération signante.
- */
 export async function unlockWallet(locked: LockedWallet, passphrase: string): Promise<LabWallet> {
   if (!isEncryptedBlob(locked.encryptedBlob)) {
     throw new Error('Blob chiffré malformé.');

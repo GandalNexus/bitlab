@@ -23,22 +23,12 @@ export interface DevLog {
 }
 
 export interface LabState {
-  /**
-   * Union : wallet plaintext (LabWallet) ou verrouillé (LockedWallet).
-   * Persisté tel quel dans IndexedDB. Les consumers doivent utiliser
-   * `isLocked()` pour savoir s'il faut prompter la passphrase.
-   */
   wallets: AnyWallet[];
   activeWalletId: string | null;
   logs: DevLog[];
   network: NetId;
   mineOnKeyGen: boolean;
   hydrated: boolean;
-  /**
-   * Session cache in-memory des wallets unlockés. Jamais persisté.
-   * Clé = walletId, valeur = plaintext + expiresAt (epoch ms).
-   * TTL par défaut 30 min, étendu à chaque unlock successful.
-   */
   unlockedSessions: Record<string, { wallet: LabWallet; expiresAt: number }>;
   addLog: (l: {
     kind: DevLog['kind'];
@@ -68,7 +58,6 @@ interface PersistedLab {
   mineOnKeyGen?: boolean;
 }
 
-/** TTL session unlock : 30 minutes. */
 const UNLOCK_TTL_MS = 30 * 60 * 1000;
 
 function snap(
@@ -172,7 +161,6 @@ export const useLabStore = create<LabState>((set, get) => ({
     const locked = await lockWalletFn(found, passphrase);
     set((s) => {
       const wallets = s.wallets.map((w) => (w.id === id ? locked : w));
-      // Oublie la session unlock éventuelle
       const sessions = { ...s.unlockedSessions };
       delete sessions[id];
       void persist(snap({ ...s, wallets }));
@@ -190,7 +178,6 @@ export const useLabStore = create<LabState>((set, get) => ({
     const found = get().wallets.find((w) => w.id === id);
     if (!found) throw new Error('Wallet introuvable.');
     if (!isLocked(found)) {
-      // Déjà en clair, retour direct
       return found;
     }
     const plaintext = await unlockWalletFn(found as LockedWallet, passphrase);
@@ -234,14 +221,6 @@ export const useLabStore = create<LabState>((set, get) => ({
   },
 }));
 
-/**
- * Wallet actif, jamais locked côté caller :
- *   - Si plaintext, retourne LabWallet directement.
- *   - Si locked + session unlock valide (non expirée), retourne la
- *     plaintext cachée.
- *   - Si locked + pas de session → retourne null (le caller doit
- *     prompter l'unlock).
- */
 export function useActiveWallet(): LabWallet | null {
   return useLabStore((s) => {
     const w = s.wallets.find((x) => x.id === s.activeWalletId) ?? null;
@@ -249,17 +228,12 @@ export function useActiveWallet(): LabWallet | null {
     const matchesNetwork = (w.network ?? DEFAULT_NET) === s.network;
     if (!matchesNetwork) return null;
     if (!isLocked(w)) return w;
-    // Locked : vérifie la session
     const session = s.unlockedSessions[w.id];
     if (session && session.expiresAt > Date.now()) return session.wallet;
     return null;
   });
 }
 
-/**
- * Infos minimales du wallet actif pour affichage même quand locked.
- * Retourne { address, publicKeyHex, label, type, locked, hasUnlockedSession }.
- */
 export function useActiveWalletMeta(): {
   id: string;
   address: string;

@@ -1,15 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * Tests du store Zustand `useBitquestMissionStore`.
- *
- * Vérifie que l'état mission survit au refresh (persistance
- * sessionStorage) et disparaît sur `clearMission`. L'env Vitest étant
- * `node`, on installe un shim `window.sessionStorage` avant chaque
- * import dynamique du module pour que le middleware `persist` pointe
- * sur un storage réel et non sur le noop SSR.
- */
-
 class MemoryStorage {
   private store = new Map<string, string>();
   get length(): number {
@@ -45,10 +35,6 @@ let storage: MemoryStorage;
 
 beforeEach(() => {
   storage = new MemoryStorage();
-  // Installe un `window` minimal avec un sessionStorage avant l'import.
-  // `createJSONStorage` lit cette fonction à chaque hydrate/persist, donc
-  // il suffit que `globalThis.window.sessionStorage` existe au moment des
-  // opérations Zustand (ce qui est le cas tant qu'on ne le détruit pas).
   (globalThis as unknown as { window: { sessionStorage: Storage } }).window = {
     sessionStorage: storage as unknown as Storage,
   };
@@ -72,18 +58,14 @@ describe('useBitquestMissionStore — persistance sessionStorage', () => {
   });
 
   it('restaure la mission après "refresh" (re-import du module avec sessionStorage pré-rempli)', async () => {
-    // Phase 1 : première visite, set la mission
     {
       const mod = await import('../src/lib/bitquest-mission-store');
       mod.useBitquestMissionStore.getState().setMission(MISSION);
       mod.useBitquestMissionStore.getState().setLastTxid('a'.repeat(64));
     }
 
-    // Phase 2 : simule un refresh — reset modules, nouveau store, même storage
     vi.resetModules();
     const mod2 = await import('../src/lib/bitquest-mission-store');
-    // Zustand `persist` hydrate de manière synchrone depuis sessionStorage
-    // (JSON string) — pas besoin d'attendre.
     const s = mod2.useBitquestMissionStore.getState();
     expect(s.mission).toEqual(MISSION);
     expect(s.lastTxid).toBe('a'.repeat(64));
@@ -103,7 +85,6 @@ describe('useBitquestMissionStore — persistance sessionStorage', () => {
     expect(after.lastTxid).toBeNull();
     expect(after.lastBolt11).toBeNull();
 
-    // sessionStorage doit aussi refléter l'effacement
     const raw = storage.getItem(mod.BITQUEST_MISSION_STORAGE_KEY);
     const parsed = JSON.parse(raw as string);
     expect(parsed.state.mission).toBeNull();
@@ -130,12 +111,10 @@ describe('useBitquestMissionStore — persistance sessionStorage', () => {
   });
 
   it('ne casse pas quand sessionStorage est indisponible (SSR / node sans shim)', async () => {
-    // Retire `window` AVANT l'import → `createJSONStorage` utilise le noop
     delete (globalThis as { window?: unknown }).window;
     vi.resetModules();
 
     const mod = await import('../src/lib/bitquest-mission-store');
-    // Le store doit fonctionner en mémoire, juste sans persistance
     expect(() => mod.useBitquestMissionStore.getState().setMission(MISSION)).not.toThrow();
     expect(mod.useBitquestMissionStore.getState().mission).toEqual(MISSION);
   });

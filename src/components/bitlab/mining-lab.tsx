@@ -69,8 +69,6 @@ export function MiningModule() {
 
   useEffect(() => miner.subscribe(() => setStatus(miner.getStatus())), []);
 
-  // Expose au banner mission BitQuest (kind=BLOCK) le dernier hash miné.
-  // No-op si aucune mission active.
   useEffect(() => {
     const latest = status.blocks[0];
     if (latest?.hash) {
@@ -83,9 +81,6 @@ export function MiningModule() {
   const busy =
     status.phase === 'mining' || status.phase === 'submitting' || status.phase === 'watching';
 
-  // LOT 76 : filtre les locked wallets qui ne peuvent pas signer
-  // (minage requiert privateKeyHex pour payout). Les locked sont
-  // visibles dans wallet.tsx mais pas éligibles ici.
   const netWallets = useMemo(
     () => wallets.filter((w): w is LabWallet => (w.network ?? DEFAULT_NET) === net && !isLocked(w)),
     [wallets, net],

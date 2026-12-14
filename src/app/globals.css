@@ -46,9 +46,6 @@
 
 :root {
   color-scheme: light;
-  /* Palette jour : même identité ambrée que le mode nuit — papier chaud,
-   * primaire orange Bitcoin assombri pour le contraste (AA sur blanc),
-   * bordures et accents teintés (plus aucun gris neutre). */
   --radius: 0.625rem;
   --background: oklch(0.984 0.007 80);
   --foreground: oklch(0.21 0.014 60);
@@ -132,9 +129,6 @@
   }
 }
 
-/* ─────────────  Spécimen typographique Stellar Lab (SDS)  ───────────── */
-
-/* Grand titre d'intro : 40px/600, tracking −1.6px chez Stellar Lab */
 .lab-display {
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -150,10 +144,6 @@
 
 /* -------------------  Starfield (dark mode ambiance GandalNexus)  ------------------- */
 
-/* Fond étoilé statique, visible uniquement en mode sombre. Positionné en
- * fixed derrière tout le contenu (via z-index 0 et content:z-10). Trois
- * couches de gradients radiaux simulent une poussière d'étoiles sans images
- * ni animations (respecte prefers-reduced-motion par défaut). */
 .starfield {
   position: fixed;
   inset: 0;
