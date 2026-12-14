@@ -43,7 +43,6 @@ server.log
 next-env.d.ts
 
 # Rust build artifacts (rebuild with the commands in README)
-/rust/lnlab/target/
 /rust/miner/target/
 
 # Regtest embedded engine — lab chain runtime state (BITLAB_DATA_DIR)

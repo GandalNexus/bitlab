@@ -77,9 +77,10 @@ Both performance-critical engines are written in Rust and compiled to WebAssembl
 
 ### Lightning (lnlab)
 
-`rust/lnlab` — two real LDK 0.2 nodes (Noise handshake, real HTLCs, BOLT12 onion messages) compiled to WASM. Loaded lazily by a Web Worker when the Lightning module is activated; the server never touches Lightning state.
+`rust/lnlab` — two real LDK 0.2 nodes (Noise handshake, real HTLCs, BOLT12 onion messages) compiled to WASM. Loaded lazily by a Web Worker when the Lightning module is activated; the server never touches Lightning state. The crate source lives in its own repository, mounted here as a git submodule: [GandalNexus/lnlab](https://github.com/GandalNexus/lnlab).
 
 ```bash
+git submodule update --init rust/lnlab   # fetch the crate source (not needed to run the app)
 bash scripts/build-lnlab.sh
 ```
 

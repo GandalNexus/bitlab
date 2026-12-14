@@ -1,0 +1,3 @@
+[submodule "rust/lnlab"]
+	path = rust/lnlab
+	url = https://github.com/GandalNexus/lnlab.git
