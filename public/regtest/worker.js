@@ -136,7 +136,32 @@ const handlers = {
 };
 
 self.onmessage = (event) => {
+  if (event.origin !== self.location.origin) return;
   const msg = event.data;
-  const handler = handlers[msg?.type];
-  if (handler) handler(msg);
+  switch (msg?.type) {
+    case 'load':
+      handlers.load(msg);
+      break;
+    case 'query':
+      handlers.query(msg);
+      break;
+    case 'tx':
+      handlers.tx(msg);
+      break;
+    case 'faucet':
+      handlers.faucet(msg);
+      break;
+    case 'mine':
+      handlers.mine(msg);
+      break;
+    case 'submit':
+      handlers.submit(msg);
+      break;
+    case 'info':
+      handlers.info(msg);
+      break;
+    case 'reset':
+      handlers.reset(msg);
+      break;
+  }
 };

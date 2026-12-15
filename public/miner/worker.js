@@ -69,6 +69,7 @@ async function runJob(j) {
 }
 
 self.onmessage = (event) => {
+  if (event.origin !== self.location.origin) return;
   const msg = event.data;
   switch (msg.cmd) {
     case 'boot':

@@ -396,6 +396,7 @@ const handlers = {
 };
 
 self.onmessage = (event) => {
+  if (event.origin !== self.location.origin) return;
   const msg = event.data;
   if (msg?.type === 'chainBridgeReply') {
     const pending = bridgePending.get(String(msg.id));
@@ -405,6 +406,39 @@ self.onmessage = (event) => {
     else pending.reject(new Error(`pont chaîne: ${msg.detail ?? 'requête refusée'}`));
     return;
   }
-  const handler = handlers[msg.type];
-  if (handler) handler(msg);
+  switch (msg?.type) {
+    case 'boot':
+      handlers.boot(msg);
+      break;
+    case 'connect':
+      handlers.connect(msg);
+      break;
+    case 'openChannel':
+      handlers.openChannel(msg);
+      break;
+    case 'fundingTx':
+      handlers.fundingTx(msg);
+      break;
+    case 'createInvoice':
+      handlers.createInvoice(msg);
+      break;
+    case 'payInvoice':
+      handlers.payInvoice(msg);
+      break;
+    case 'createOffer':
+      handlers.createOffer(msg);
+      break;
+    case 'payOffer':
+      handlers.payOffer(msg);
+      break;
+    case 'decodeOffer':
+      handlers.decodeOffer(msg);
+      break;
+    case 'closeChannel':
+      handlers.closeChannel(msg);
+      break;
+    case 'stop':
+      handlers.stop(msg);
+      break;
+  }
 };
