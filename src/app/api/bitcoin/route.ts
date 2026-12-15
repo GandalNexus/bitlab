@@ -50,24 +50,32 @@ function parseApiPath(raw: string | null): ParsedPath | null {
     case 'v1/lightning/statistics/latest':
       return { path, upstream: path, rawBinary: false };
   }
-  let m: RegExpMatchArray | null;
-  if ((m = /^tx\/([a-f0-9]{64})(\/hex)?$/i.exec(path)))
-    return { path, upstream: `tx/${m[1]}${m[2] ?? ''}`, rawBinary: false };
-  if ((m = /^address\/([a-z0-9]{6,90})(\/utxo|\/txs)?$/i.exec(path)))
-    return { path, upstream: `address/${m[1]}${m[2] ?? ''}`, rawBinary: false };
-  if ((m = /^block-height\/(\d{1,7})$/.exec(path)))
-    return { path, upstream: `block-height/${m[1]}`, rawBinary: false };
-  if ((m = /^block\/([a-f0-9]{64})\/raw$/i.exec(path)))
-    return { path, upstream: `block/${m[1]}/raw`, rawBinary: true };
-  if ((m = /^block\/([a-f0-9]{64})(\/header)?$/i.exec(path)))
-    return { path, upstream: `block/${m[1]}${m[2] ?? ''}`, rawBinary: false };
-  if ((m = /^v1\/blocks\/(\d{1,2})$/.exec(path)))
-    return { path, upstream: `v1/blocks/${m[1]}`, rawBinary: false };
-  return null;
+  // Each pattern is anchored and bounded; the full match (the whole path) is
+  // reused verbatim, so the upstream value is always a fully validated string.
+  const patterns = [
+    /^tx\/[a-f0-9]{64}(?:\/hex)?$/i,
+    /^address\/[a-z0-9]{6,90}(?:\/utxo|\/txs)?$/i,
+    /^block-height\/\d{1,7}$/,
+    /^block\/[a-f0-9]{64}(?:\/raw|\/header)?$/i,
+    /^v1\/blocks\/\d{1,2}$/,
+  ];
+  const m = patterns.map((rx) => rx.exec(path)).find(Boolean);
+  if (!m) return null;
+  return { path, upstream: m[0], rawBinary: /\/raw$/.test(path) };
 }
 
 function sanitizeNet(raw: string | null): string {
   return raw && (raw in UPSTREAMS || raw === 'regtest') ? raw : DEFAULT_NET;
+}
+
+// Builds the upstream fetch target. The path is fully validated by
+// parseApiPath(); the origin check guarantees it can only extend the constant
+// base — it can never change the host (request-forgery defense in depth).
+function externalUpstream(net: string, upstreamPath: string): URL {
+  const base = UPSTREAMS[net];
+  const url = new URL(`${base}/${upstreamPath}`);
+  if (url.origin !== new URL(base).origin) throw new Error('origine upstream invalide');
+  return url;
 }
 
 const REST_TIMEOUT_MS = 8_000;
@@ -332,7 +340,7 @@ export async function GET(req: NextRequest) {
   }
   try {
     if (parsed.rawBinary) {
-      const upstream = await fetch(`${UPSTREAMS[net]}/${parsed.upstream}`, {
+      const upstream = await fetch(externalUpstream(net, parsed.upstream), {
         headers: { accept: 'application/octet-stream' },
         cache: 'no-store',
         signal: AbortSignal.timeout(30_000),
@@ -349,7 +357,7 @@ export async function GET(req: NextRequest) {
         headers: { 'content-type': 'application/octet-stream', 'x-network': net },
       });
     }
-    const upstream = await fetch(`${UPSTREAMS[net]}/${parsed.upstream}`, {
+    const upstream = await fetch(externalUpstream(net, parsed.upstream), {
       headers: { accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
