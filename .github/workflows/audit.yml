@@ -27,4 +27,6 @@ jobs:
           bun-version: latest
 
       - name: Audit dependencies against the lockfile
-        run: bun audit
+        # elliptic (pulled by bolt11) has no patched release — accepted risk
+        # until the library is swapped out (remediation.md §4).
+        run: bun audit --ignore=GHSA-848j-6mx2-7j84

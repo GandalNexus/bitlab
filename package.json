@@ -24,7 +24,8 @@
     "bun": ">=1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.8",
+    "cross-spawn": "^7.1.2",
+    "minimatch": "^11.0.13",
     "zod": "^4.6.6",
     "postcss": "^8.5.23",
     "source-map-js": "^1.2.2",
