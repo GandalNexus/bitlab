@@ -23,12 +23,13 @@ const UPSTREAMS: Record<string, string> = {
 
 const DEFAULT_NET = 'testnet4';
 
-// Every request path accepted by the proxy. The upstream URL is rebuilt from
-// static literals and anchored, bounded regex captures — never from raw
+// Every request path accepted by the proxy. Dynamic paths are split into
+// slash-free segments, each full-matched by an anchored bounded regex; the
+// upstream URL is assembled from those segments only — never from raw
 // request input (request-forgery hardening).
 interface ParsedPath {
   path: string; // sanitized path: regtest routing + cache key
-  upstream: string; // rebuilt from validated captures (external networks)
+  segments: string[]; // validated path segments (no slashes)
   rawBinary: boolean; // true for block/<hash>/raw
 }
 
@@ -40,6 +41,18 @@ function parseApiPath(raw: string | null): ParsedPath | null {
   } catch {
     return null;
   }
+  // Dynamic paths are split into segments, each full-matched by an anchored
+  // bounded regex; static paths become a single verbatim segment.
+  const dynamic =
+    /^tx\/([a-f0-9]{64})(?:\/(hex))?$/i.exec(path) ??
+    /^address\/([a-z0-9]{6,90})(?:\/(utxo|txs))?$/i.exec(path) ??
+    /^block-height\/(\d{1,7})$/.exec(path) ??
+    /^block\/([a-f0-9]{64})(?:\/(raw|header))?$/i.exec(path) ??
+    /^v1\/blocks\/(\d{1,2})$/.exec(path);
+  if (dynamic) {
+    const segments = dynamic.slice(1).filter((s): s is string => s !== undefined);
+    return { path, segments, rawBinary: path.toLowerCase().endsWith('/raw') };
+  }
   switch (path) {
     case 'v1/fees/recommended':
     case 'blocks/tip/height':
@@ -48,32 +61,23 @@ function parseApiPath(raw: string | null): ParsedPath | null {
     case 'mempool':
     case 'mempool/recent':
     case 'v1/lightning/statistics/latest':
-      return { path, upstream: path, rawBinary: false };
+      return { path, segments: [path], rawBinary: false };
   }
-  // Each pattern is anchored and bounded; the full match (the whole path) is
-  // reused verbatim, so the upstream value is always a fully validated string.
-  const patterns = [
-    /^tx\/[a-f0-9]{64}(?:\/hex)?$/i,
-    /^address\/[a-z0-9]{6,90}(?:\/utxo|\/txs)?$/i,
-    /^block-height\/\d{1,7}$/,
-    /^block\/[a-f0-9]{64}(?:\/raw|\/header)?$/i,
-    /^v1\/blocks\/\d{1,2}$/,
-  ];
-  const m = patterns.map((rx) => rx.exec(path)).find(Boolean);
-  if (!m) return null;
-  return { path, upstream: m[0], rawBinary: /\/raw$/.test(path) };
+  return null;
 }
 
 function sanitizeNet(raw: string | null): string {
   return raw && (raw in UPSTREAMS || raw === 'regtest') ? raw : DEFAULT_NET;
 }
 
-// Builds the upstream fetch target. The path is fully validated by
-// parseApiPath(); the origin check guarantees it can only extend the constant
-// base — it can never change the host (request-forgery defense in depth).
-function externalUpstream(net: string, upstreamPath: string): URL {
+// Assembles the upstream fetch target from validated segments. Every dynamic
+// segment is percent-encoded, so it can only extend the pathname of the
+// constant base — it can never change the host (request-forgery defense in
+// depth).
+function externalUpstream(net: string, segments: string[]): URL {
   const base = UPSTREAMS[net];
-  const url = new URL(`${base}/${upstreamPath}`);
+  const path = segments.map(encodeURIComponent).join('/');
+  const url = new URL(`${base}/${path}`);
   if (url.origin !== new URL(base).origin) throw new Error('origine upstream invalide');
   return url;
 }
@@ -340,7 +344,7 @@ export async function GET(req: NextRequest) {
   }
   try {
     if (parsed.rawBinary) {
-      const upstream = await fetch(externalUpstream(net, parsed.upstream), {
+      const upstream = await fetch(externalUpstream(net, parsed.segments), {
         headers: { accept: 'application/octet-stream' },
         cache: 'no-store',
         signal: AbortSignal.timeout(30_000),
@@ -357,7 +361,7 @@ export async function GET(req: NextRequest) {
         headers: { 'content-type': 'application/octet-stream', 'x-network': net },
       });
     }
-    const upstream = await fetch(externalUpstream(net, parsed.upstream), {
+    const upstream = await fetch(externalUpstream(net, parsed.segments), {
       headers: { accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
