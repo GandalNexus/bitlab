@@ -23,29 +23,47 @@ const UPSTREAMS: Record<string, string> = {
 
 const DEFAULT_NET = 'testnet4';
 
-const ALLOWED_GET: RegExp[] = [
-  /^v1\/fees\/recommended$/,
-  /^blocks\/tip\/height$/,
-  /^blocks\/tip\/hash$/,
-  /^v1\/blocks(\/\d{1,2})?$/,
-  /^mempool$/,
-  /^mempool\/recent$/,
-  /^address\/[a-z0-9]{6,90}(\/utxo|\/txs)?$/i,
-  /^tx\/[a-f0-9]{64}$/i,
-  /^tx\/[a-f0-9]{64}\/hex$/i,
-  /^block-height\/\d+$/,
-  /^block\/[a-f0-9]{64}\/raw$/i,
-  /^block\/[a-f0-9]{64}$/i,
-  /^block\/[a-f0-9]{64}\/header$/i,
-  /^v1\/lightning\/statistics\/latest$/,
-];
+// Every request path accepted by the proxy. The upstream URL is rebuilt from
+// static literals and anchored, bounded regex captures — never from raw
+// request input (request-forgery hardening).
+interface ParsedPath {
+  path: string; // sanitized path: regtest routing + cache key
+  upstream: string; // rebuilt from validated captures (external networks)
+  rawBinary: boolean; // true for block/<hash>/raw
+}
 
-const RAW_BLOCK = /^block\/[a-f0-9]{64}\/raw$/i;
-
-function sanitizePath(raw: string | null): string | null {
+function parseApiPath(raw: string | null): ParsedPath | null {
   if (!raw) return null;
-  const path = decodeURIComponent(raw).replace(/[^a-zA-Z0-9/_-]/g, '');
-  return ALLOWED_GET.some((rx) => rx.test(path)) ? path : null;
+  let path: string;
+  try {
+    path = decodeURIComponent(raw).replace(/[^a-zA-Z0-9/_-]/g, '');
+  } catch {
+    return null;
+  }
+  switch (path) {
+    case 'v1/fees/recommended':
+    case 'blocks/tip/height':
+    case 'blocks/tip/hash':
+    case 'v1/blocks':
+    case 'mempool':
+    case 'mempool/recent':
+    case 'v1/lightning/statistics/latest':
+      return { path, upstream: path, rawBinary: false };
+  }
+  let m: RegExpMatchArray | null;
+  if ((m = /^tx\/([a-f0-9]{64})(\/hex)?$/i.exec(path)))
+    return { path, upstream: `tx/${m[1]}${m[2] ?? ''}`, rawBinary: false };
+  if ((m = /^address\/([a-z0-9]{6,90})(\/utxo|\/txs)?$/i.exec(path)))
+    return { path, upstream: `address/${m[1]}${m[2] ?? ''}`, rawBinary: false };
+  if ((m = /^block-height\/(\d{1,7})$/.exec(path)))
+    return { path, upstream: `block-height/${m[1]}`, rawBinary: false };
+  if ((m = /^block\/([a-f0-9]{64})\/raw$/i.exec(path)))
+    return { path, upstream: `block/${m[1]}/raw`, rawBinary: true };
+  if ((m = /^block\/([a-f0-9]{64})(\/header)?$/i.exec(path)))
+    return { path, upstream: `block/${m[1]}${m[2] ?? ''}`, rawBinary: false };
+  if ((m = /^v1\/blocks\/(\d{1,2})$/.exec(path)))
+    return { path, upstream: `v1/blocks/${m[1]}`, rawBinary: false };
+  return null;
 }
 
 function sanitizeNet(raw: string | null): string {
@@ -61,9 +79,36 @@ function safeRegtestCfg(req: NextRequest): RegtestCfg | null {
   return cfg;
 }
 
+// Sink-side revalidation of the regtest node target: strict anchored patterns
+// limited to loopback and RFC1918 ranges, applied again at every fetch site
+// regardless of the earlier isLocalHost() gate.
+function validatedRegtestTarget(cfg: RegtestCfg): { host: string; port: string } | null {
+  const h = cfg.host.trim().toLowerCase();
+  const m =
+    /^(?:localhost|\[::1\]|::1)$/.exec(h) ??
+    /^(?:127|10)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)$/.exec(
+      h,
+    ) ??
+    /^192\.168\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)$/.exec(
+      h,
+    ) ??
+    /^172\.(?:1[6-9]|2\d|3[01])\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)$/.exec(
+      h,
+    );
+  const port = String(cfg.port);
+  if (!m || !/^\d{1,5}$/.exec(port) || Number(port) < 1 || Number(port) > 65535) return null;
+  return { host: m[0] === '::1' ? '[::1]' : m[0], port };
+}
+
+// Sink-side revalidation of the REST path emitted by planRegtestRequest().
+const REGTEST_UPSTREAM_RE =
+  /^(?:chaininfo|block\/[a-f0-9]{64}|tx\/[a-f0-9]{64}|headers\/1\/[a-f0-9]{64}|blockhashbyheight\/\d{1,7}|mempool\/info|mempool\/contents)\.(?:json|hex|bin)$/;
+
 async function regtestRpc(cfg: RegtestCfg, method: string, params: unknown[]): Promise<unknown> {
+  const target = validatedRegtestTarget(cfg);
+  if (!target) throw new Error('cible regtest invalide');
   const auth = Buffer.from(`${cfg.user}:${cfg.pass}`).toString('base64');
-  const res = await fetch(`http://${cfg.host}:${cfg.port}/`, {
+  const res = await fetch(`http://${target.host}:${target.port}/`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Basic ${auth}` },
     body: JSON.stringify({ jsonrpc: '1.0', id: 'bitlab', method, params }),
@@ -99,7 +144,11 @@ async function regtestRest(
   accept: 'json' | 'bin' | 'hex',
   path: string,
 ): Promise<NextResponse> {
-  const url = `http://${cfg.host}:${cfg.port}/rest/${upstream}`;
+  const target = validatedRegtestTarget(cfg);
+  if (!target || !REGTEST_UPSTREAM_RE.test(upstream)) {
+    return jsonRes({ erreur: 'Nœud regtest : cible invalide.' }, 400);
+  }
+  const url = `http://${target.host}:${target.port}/rest/${upstream}`;
   const res = await fetch(url, {
     headers: { accept: accept === 'bin' ? 'application/octet-stream' : 'application/json' },
     cache: 'no-store',
@@ -155,10 +204,13 @@ async function regtestRest(
     let hash: string | null = tipHash;
     for (let i = 0; i < Math.min(wanted, 10) && hash !== null; i++) {
       const current: string = hash;
-      const blockRes = await fetch(`http://${cfg.host}:${cfg.port}/rest/block/${current}.json`, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(REST_TIMEOUT_MS),
-      });
+      const blockRes = await fetch(
+        `http://${target.host}:${target.port}/rest/block/${current}.json`,
+        {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(REST_TIMEOUT_MS),
+        },
+      );
       if (!blockRes.ok) break;
       const block = (await blockRes.json().catch(() => null)) as {
         previousblockhash?: unknown;
@@ -241,8 +293,8 @@ function evictCache(): void {
 }
 
 export async function GET(req: NextRequest) {
-  const path = sanitizePath(req.nextUrl.searchParams.get('path'));
-  if (!path) {
+  const parsed = parseApiPath(req.nextUrl.searchParams.get('path'));
+  if (!parsed) {
     return NextResponse.json({ erreur: 'Chemin API non autorisé.' }, { status: 400 });
   }
   const net = sanitizeNet(req.nextUrl.searchParams.get('network'));
@@ -251,7 +303,7 @@ export async function GET(req: NextRequest) {
     const cfg = safeRegtestCfg(req);
     if (cfg) {
       try {
-        return await regtestGet(path, cfg);
+        return await regtestGet(parsed.path, cfg);
       } catch {
         return NextResponse.json(
           { erreur: 'Nœud regtest injoignable — vérifiez que Bitcoin Core tourne avec -rest=1.' },
@@ -270,7 +322,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const cacheKey = `${net}:${path}`;
+  const cacheKey = `${net}:${parsed.path}`;
   const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < TTL) {
     return new NextResponse(hit.body, {
@@ -279,8 +331,8 @@ export async function GET(req: NextRequest) {
     });
   }
   try {
-    if (RAW_BLOCK.test(path)) {
-      const upstream = await fetch(`${UPSTREAMS[net]}/${path}`, {
+    if (parsed.rawBinary) {
+      const upstream = await fetch(`${UPSTREAMS[net]}/${parsed.upstream}`, {
         headers: { accept: 'application/octet-stream' },
         cache: 'no-store',
         signal: AbortSignal.timeout(30_000),
@@ -297,7 +349,7 @@ export async function GET(req: NextRequest) {
         headers: { 'content-type': 'application/octet-stream', 'x-network': net },
       });
     }
-    const upstream = await fetch(`${UPSTREAMS[net]}/${path}`, {
+    const upstream = await fetch(`${UPSTREAMS[net]}/${parsed.upstream}`, {
       headers: { accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
