@@ -183,10 +183,23 @@ async function resolvePeers(spec: NetSpec): Promise<string[]> {
 
 function shufflePeers(items: string[]): string[] {
   for (let i = items.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    const j = uniformIndex(i + 1);
     [items[i], items[j]] = [items[j], items[i]];
   }
   return items;
+}
+
+// Uniform index in [0, n) via rejection sampling. The previous modulo on a
+// 32-bit draw biased the tail of the range.
+function uniformIndex(n: number): number {
+  const limit = Math.floor(0x1_0000_0000 / n) * n;
+  const draw = new Uint32Array(1);
+  let x: number;
+  do {
+    crypto.getRandomValues(draw);
+    x = draw[0];
+  } while (x >= limit);
+  return x % n;
 }
 
 function submitToPeer(
