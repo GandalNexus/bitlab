@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import bolt11 from 'bolt11';
+import { decode as decodeInvoice } from 'light-bolt11-decoder';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -59,6 +59,7 @@ import {
   msatToSats,
   resolveChannelScid,
   LN_NETWORKS,
+  type Bolt11Section,
   type LnChannelView,
   type LnEventView,
   type LnLabStatus,
@@ -89,21 +90,49 @@ interface Bolt11Preview {
   paymentHash: string | null;
 }
 
+// Multiplicateurs BOLT11 → satoshis ; montant absent ou non exact en
+// msat → null (même comportement que l'ancienne librairie bolt11).
+function bolt11AmountSats(letters: string, value: string): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const v = Number(value);
+  switch (letters) {
+    case '':
+      return v * 100_000_000;
+    case 'm':
+      return v * 100_000;
+    case 'u':
+      return v * 100;
+    case 'n':
+      return v % 10 === 0 ? v / 10 : null;
+    case 'p':
+      return v % 10_000 === 0 ? v / 10_000 : null;
+    default:
+      return null;
+  }
+}
+
 function decodeBolt11(raw: string): Bolt11Preview | null {
   try {
-    const d = bolt11.decode(raw.trim());
+    const d = decodeInvoice(raw.trim()) as unknown as { sections: Bolt11Section[] };
+    const valueOf = (name: string): string | number | object | undefined =>
+      d.sections.find((s) => s.name === name)?.value;
+    const amount = d.sections.find((s) => s.name === 'amount');
+    const sats =
+      amount && typeof amount.letters === 'string'
+        ? bolt11AmountSats(amount.letters, typeof amount.value === 'string' ? amount.value : '')
+        : null;
+    const ts = valueOf('timestamp');
+    const expiry = valueOf('expiry');
+    const paymentHash = valueOf('payment_hash');
+    const description = valueOf('description');
     return {
-      amountSats: typeof d.satoshis === 'number' && d.satoshis > 0 ? d.satoshis : null,
-      description: d.tagsObject.description ?? '',
-      payee: d.payeeNodeKey ?? null,
-      expiresAt:
-        typeof d.timestamp === 'number' && typeof d.tagsObject.expire_time === 'number'
-          ? d.timestamp + d.tagsObject.expire_time
-          : null,
-      paymentHash:
-        typeof d.tagsObject.payment_hash === 'string'
-          ? d.tagsObject.payment_hash.toLowerCase()
-          : null,
+      amountSats: typeof sats === 'number' && sats > 0 ? sats : null,
+      description: typeof description === 'string' ? description : '',
+      // decode-only : pas de récupération de pubkey payee (ECDSA) —
+      // l'implémentation maison BOLT11 la restaurera (remediation.md §7).
+      payee: null,
+      expiresAt: typeof ts === 'number' && typeof expiry === 'number' ? ts + expiry : null,
+      paymentHash: typeof paymentHash === 'string' ? paymentHash.toLowerCase() : null,
     };
   } catch {
     return null;

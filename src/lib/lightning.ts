@@ -1,6 +1,6 @@
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import { hex } from '@scure/base';
-import bolt11 from 'bolt11';
+import { decode as decodeInvoice } from 'light-bolt11-decoder';
 import { scriptToAddressOn } from './bitcoin/tx';
 import { parseFundingOutpoint, scidFromConfirmedStatus } from './bitcoin/scid';
 import { api } from './mempool';
@@ -123,10 +123,18 @@ const PAID_HASHES_KEY = (net: LnNetId) => `lnlab-paid-hashes-${net}`;
 const PAID_HASHES_MAX = 500;
 const MOVEMENTS_KEY = (net: LnNetId) => `lnlab-movements-${net}`;
 
+// Décode uniquement : la librairie ne vérifie pas les signatures
+// (aucune crypto ECDSA embarquée — remediation.md §7).
+export interface Bolt11Section {
+  name: string;
+  letters?: string;
+  value?: string | number | object;
+}
+
 export function bolt11PaymentHash(invoice: string): string | null {
   try {
-    const d = bolt11.decode(invoice.trim());
-    const h = d.tagsObject.payment_hash;
+    const d = decodeInvoice(invoice.trim()) as unknown as { sections: Bolt11Section[] };
+    const h = d.sections.find((s) => s.name === 'payment_hash')?.value;
     return typeof h === 'string' && /^[0-9a-fA-F]{64}$/.test(h) ? h.toLowerCase() : null;
   } catch {
     return null;
