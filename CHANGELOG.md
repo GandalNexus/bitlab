@@ -1,38 +1,35 @@
 # Changelog
 
-Toutes les modifications notables de bitlab sont documentées dans ce fichier.
-Format basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
-versionnement [SemVer](https://semver.org/lang/fr/).
+All notable changes to bitlab are documented in this file.
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+versioning follows [SemVer](https://semver.org/).
 
-## [0.4.9] — 2026-12-15
+## [0.4.9] - 2026-12-15
 
-### Sécurité
+### Security
 
-- Remplacement de la librairie `bolt11` par `light-bolt11-decoder` 3.2.0
-  (decode-only). `bolt11` tire `elliptic` via `secp256k1` : advisory
-  GHSA-848j-6mx2-7j84 sans version patchée, librairie de facto en fin de
-  vie. `light-bolt11-decoder` repose sur `@scure/base` (audité, zéro
-  dépendance) — **`elliptic` a totalement disparu de l'arbre de
-  dépendances** (bun.lock).
-- Workflow `audit.yml` : suppression du `--ignore=GHSA-848j-6mx2-7j84`,
-  l'advisory ne s'applique plus.
+- Replaced the `bolt11` library with `light-bolt11-decoder` 3.2.0
+  (decode only). `bolt11` pulls `elliptic` through `secp256k1`: advisory
+  GHSA-848j-6mx2-7j84 has no patched release, and the library is in
+  minimal maintenance mode. `light-bolt11-decoder` relies on
+  `@scure/base` (audited, zero dependency), and **`elliptic` is now
+  completely gone from the dependency tree** (bun.lock).
+- `audit.yml` workflow: removed the `--ignore=GHSA-848j-6mx2-7j84`
+  flag, the advisory no longer applies.
 
-### Changements
+### Changed
 
-- `bolt11PaymentHash` (`src/lib/lightning.ts`) et `decodeBolt11`
-  (`src/components/bitlab/lightning.tsx`) adaptés au format `sections` de
-  la nouvelle librairie, avec un parseur de montants BOLT11
-  (multiplicateurs `m`/`u`/`n`/`p` → satoshis ; montant absent ou non
-  exact en msat → `null`, comportement identique à l'ancienne librairie).
-- Version 0.4.8 → 0.4.9.
+- `bolt11PaymentHash` (`src/lib/lightning.ts`) and `decodeBolt11`
+  (`src/components/bitlab/lightning.tsx`) adapted to the `sections`
+  format of the new library, with a BOLT11 amount parser (multipliers
+  `m`/`u`/`n`/`p` to satoshis; a missing amount or an amount not exact
+  in msat returns `null`, same behavior as the old library).
+- Version bump 0.4.8 to 0.4.9.
 
-### Régressions assumées
+### Known regressions
 
-- La pubkey du payé (`payee`) n'est plus extraite des factures : la
-  librairie ne vérifie pas les signatures (aucune crypto ECDSA). La ligne
-  « Destination » de l'aperçu et l'avertissement d'auto-paiement sont donc
-  inactifs ; la protection sous-jacente (routage impossible vers soi-même,
-  rejet par LDK) reste en place. La restauration du `payee` + la
-  vérification de signature feront partie de l'implémentation maison
-  BOLT11 GandalNexus (remediation.md §7, 5–8 j-h, vecteurs officiels
-  `lightning/bolts/bolt11/invoice-test.json`).
+- The payee pubkey is no longer extracted from invoices: the library
+  does not verify signatures (no ECDSA crypto). The "Destination" row
+  of the preview and the self payment warning are therefore inactive;
+  the underlying protection (routing to self is impossible, rejected by
+  LDK) stays in place.
