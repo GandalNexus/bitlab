@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useBitquestUserStore } from '@/lib/bitquest-user-store';
 import { fetchMyAttempts, getBitquestUrl, type GandalNexusAttempt } from '@/lib/bitquest-user';
+import { isBitquestOrigin } from '@/lib/bitquest-bridge';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { appendThemeToUrl, useThemeStore } from '@/lib/theme';
@@ -219,7 +220,7 @@ export function GandalNexusMissionsPanel() {
                         {a.kind} · {a.network} · {t('lancée')} {relativeTime(a.launchedAt)}
                       </p>
                     </div>
-                    {a.returnTo && (
+                    {a.returnTo && isBitquestOrigin(a.returnTo) && (
                       <Button asChild size="sm" variant="outline" className="shrink-0 gap-1">
                         <a href={a.returnTo} target="_blank" rel="noopener noreferrer">
                           {t('Reprendre')}

@@ -1,4 +1,5 @@
 import type { NetId } from './networks';
+import { getBitquestUrl } from './bitquest-user';
 
 export type BitquestKind = 'TX' | 'BLOCK' | 'INVOICE' | 'CHANNEL' | 'ADDRESS';
 
@@ -29,6 +30,7 @@ export const RETURN_FIELD_BY_KIND: Record<BitquestKind, string> = {
 };
 
 const KEBAB_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const JWT_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
 const KNOWN_NETWORKS: readonly NetId[] = ['testnet4', 'signet', 'regtest'] as const;
 
 function isKind(v: string): v is BitquestKind {
@@ -39,13 +41,33 @@ function isAllowedNetwork(v: string): v is NetId {
   return (KNOWN_NETWORKS as readonly string[]).includes(v);
 }
 
-function isSafeReturnTo(raw: string): boolean {
+function bitquestOrigin(): string {
+  try {
+    return new URL(getBitquestUrl()).origin;
+  } catch {
+    return 'http://localhost:3000';
+  }
+}
+
+export function isBitquestOrigin(raw: string): boolean {
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === bitquestOrigin()
+    );
   } catch {
     return false;
   }
+}
+
+function isSafeReturnTo(raw: string): boolean {
+  return isBitquestOrigin(raw);
+}
+
+export function isValidLaunchTokenShape(raw: string): boolean {
+  if (raw.length < 32 || raw.length > 4096) return false;
+  const segments = raw.split('.');
+  return segments.length === 3 && segments.every((segment) => JWT_SEGMENT_RE.test(segment));
 }
 
 export function parseBitquestMission(params: URLSearchParams): BitquestMission | null {
@@ -61,8 +83,8 @@ export function parseBitquestMission(params: URLSearchParams): BitquestMission |
 
   const tsRaw = params.get('ts');
   const sigRaw = params.get('sig');
-  const ts = tsRaw && /^\d+$/.test(tsRaw) ? Number(tsRaw) : null;
-  const sig = sigRaw && sigRaw.length >= 16 && sigRaw.length <= 128 ? sigRaw : null;
+  const ts = tsRaw && /^\d{1,15}$/.test(tsRaw) ? Number(tsRaw) : null;
+  const sig = sigRaw && /^[A-Za-z0-9_-]{16,128}$/.test(sigRaw) ? sigRaw : null;
 
   const title = sanitizeHint(params.get('title'), TITLE_MAX);
   const instructions = sanitizeHint(params.get('instructions'), INSTRUCTIONS_MAX);
@@ -70,12 +92,7 @@ export function parseBitquestMission(params: URLSearchParams): BitquestMission |
   const attemptIdRaw = params.get('attemptId')?.trim() ?? '';
   const attemptId = /^[a-z0-9]{20,64}$/i.test(attemptIdRaw) ? attemptIdRaw : null;
   const launchTokenRaw = params.get('launch_token')?.trim() ?? '';
-  const launchToken =
-    launchTokenRaw.length >= 32 &&
-    launchTokenRaw.length <= 4096 &&
-    launchTokenRaw.split('.').length === 3
-      ? launchTokenRaw
-      : null;
+  const launchToken = isValidLaunchTokenShape(launchTokenRaw) ? launchTokenRaw : null;
 
   return {
     questCode,

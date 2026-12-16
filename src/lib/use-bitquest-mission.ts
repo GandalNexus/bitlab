@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { parseBitquestMission, kindToTab, type BitlabTab } from './bitquest-bridge';
+import {
+  isValidLaunchTokenShape,
+  kindToTab,
+  parseBitquestMission,
+  type BitlabTab,
+} from './bitquest-bridge';
 import { useBitquestMissionStore } from './bitquest-mission-store';
 import { useBitquestUserStore } from './bitquest-user-store';
 import { verifyLaunchTokenAgainstBitquest } from './bitquest-user';
@@ -10,9 +15,7 @@ import { useLabStore } from './store';
 
 function pickLaunchTokenOnly(params: URLSearchParams): string | null {
   const raw = params.get('launch_token')?.trim() ?? '';
-  if (raw.length < 32 || raw.length > 4096) return null;
-  if (raw.split('.').length !== 3) return null;
-  return raw;
+  return isValidLaunchTokenShape(raw) ? raw : null;
 }
 
 export function useBitquestMission(onTab: (tab: BitlabTab) => void): void {

@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildReturnUrl,
+  isBitquestOrigin,
+  isValidLaunchTokenShape,
   isValidReturnValue,
   kindToTab,
   parseBitquestMission,
   RETURN_FIELD_BY_KIND,
   type BitquestMission,
 } from '../src/lib/bitquest-bridge';
+
+// Les tests tournent sans .env : on épingle l'origine BitQuest pour que
+// returnTo et isBitquestOrigin aient une valeur déterministe.
+process.env.NEXT_PUBLIC_BITQUEST_URL = 'https://bitquest.local';
 
 const BASE = {
   questCode: 'tx-basics',
@@ -122,6 +128,68 @@ describe('parseBitquestMission', () => {
   it('ignores sig when too short', () => {
     const m = parseBitquestMission(params({ ts: '100', sig: 'short' }));
     expect(m?.sig).toBeNull();
+  });
+  it('rejects cross-origin returnTo (open-redirect guard)', () => {
+    expect(parseBitquestMission(params({ returnTo: 'https://evil.example/steal' }))).toBeNull();
+  });
+
+  it('rejects returnTo pointing at another origin than the configured BitQuest', () => {
+    expect(parseBitquestMission(params({ returnTo: 'http://localhost:3000/quests/x' }))).toBeNull();
+  });
+
+  it('accepts a same-origin returnTo with a different path', () => {
+    const m = parseBitquestMission(
+      params({ returnTo: 'https://bitquest.local/quests/other?step=2' }),
+    );
+    expect(m?.returnTo).toBe('https://bitquest.local/quests/other?step=2');
+  });
+
+  it('rejects a launch_token with characters outside JWT base64url', () => {
+    const bad = `${'a'.repeat(31)}<.${'b'.repeat(20)}.${'c'.repeat(20)}`;
+    expect(parseBitquestMission(params({ launch_token: bad }))?.launchToken).toBeNull();
+  });
+
+  it('rejects a launch_token with an empty segment', () => {
+    const bad = `${'a'.repeat(32)}..${'c'.repeat(20)}`;
+    expect(parseBitquestMission(params({ launch_token: bad }))?.launchToken).toBeNull();
+  });
+
+  it('rejects sig with characters outside base64url', () => {
+    const m = parseBitquestMission(params({ ts: '1794960000', sig: `${'a'.repeat(31)}<` }));
+    expect(m?.sig).toBeNull();
+  });
+
+  it('rejects ts longer than 15 digits', () => {
+    const m = parseBitquestMission(params({ ts: '1'.repeat(16), sig: 'a'.repeat(32) }));
+    expect(m?.ts).toBeNull();
+  });
+});
+
+describe('isBitquestOrigin', () => {
+  it('accepts the configured BitQuest origin', () => {
+    expect(isBitquestOrigin('https://bitquest.local/api/auth/bitlab-sso')).toBe(true);
+  });
+
+  it('rejects other origins and non-http schemes', () => {
+    expect(isBitquestOrigin('https://evil.example')).toBe(false);
+    expect(isBitquestOrigin('javascript:alert(1)')).toBe(false);
+    expect(isBitquestOrigin('not a url')).toBe(false);
+  });
+});
+
+describe('isValidLaunchTokenShape', () => {
+  it('accepts a well-formed three-segment token', () => {
+    expect(isValidLaunchTokenShape(`${'a'.repeat(36)}.${'b'.repeat(40)}.${'c'.repeat(43)}`)).toBe(
+      true,
+    );
+  });
+
+  it('rejects wrong length, segment count and charset', () => {
+    expect(isValidLaunchTokenShape('short')).toBe(false);
+    expect(isValidLaunchTokenShape(`${'a'.repeat(20)}.${'b'.repeat(20)}`)).toBe(false);
+    expect(isValidLaunchTokenShape(`${'a'.repeat(31)} .${'b'.repeat(20)}.${'c'.repeat(20)}`)).toBe(
+      false,
+    );
   });
 });
 
