@@ -4,6 +4,34 @@ All notable changes to bitlab are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versioning follows [SemVer](https://semver.org/).
 
+## [0.4.10] - 2026-12-17
+
+### Security
+
+- Rebuilt the lnlab WASM artifacts in `public/lnlab/` from source after the
+  crate-level input sanitization (lnlab PR #4, submodule `rust/lnlab` bumped
+  from `ceaeba2` to `b76448d`). The binary now enforces, before any LDK
+  parsing or large allocation: block hex capped at 8,400,000 characters
+  (consensus max block), transaction hex at 200,000, BOLT11 invoices at
+  32,000 and BOLT12 offers at 128,000. Restored KV snapshots are bounded to
+  4,096 entries with 512-character keys and 1 MiB per record, and values
+  must be `Uint8Array` instances, so a corrupted IndexedDB store fails the
+  boot with a readable error instead of blowing up memory.
+- BitQuest bridge hardening (`src/lib/bitquest-bridge.ts`): `returnTo` must
+  now resolve to the configured BitQuest origin (NEXT_PUBLIC_BITQUEST_URL),
+  closing the open-redirect style result exfiltration via crafted quest
+  links. `launch_token` segments must be non-empty JWT base64url
+  (`[A-Za-z0-9_-]+`), `sig` is restricted to `[A-Za-z0-9_-]{16,128}` and
+  `ts` to 15 digits. Attempt "Reprendre" links in the GandalNexus panel are
+  only rendered when the attempt's `returnTo` passes the same origin check.
+- The launch token shape check is shared between the bridge and
+  `use-bitquest-mission.ts` (`isValidLaunchTokenShape`), removing the
+  duplicated length and segment logic.
+
+### Changed
+
+- Version bump 0.4.9 to 0.4.10.
+
 ## [0.4.9] - 2026-12-15
 
 ### Security
