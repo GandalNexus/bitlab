@@ -2,7 +2,7 @@ name: Dependency audit
 
 on:
   schedule:
-    # Mondays 05:30 UTC — catch advisories published after the last merge.
+    # Mondays 05:30 UTC: catch advisories published after the last merge.
     - cron: "30 5 * * 1"
   push:
     branches: [main]
@@ -27,6 +27,5 @@ jobs:
           bun-version: latest
 
       - name: Audit dependencies against the lockfile
-        # elliptic éliminé le 2026-12-15 (swap bolt11 → light-bolt11-decoder,
-        # remediation.md §7) — plus d'advisory à ignorer.
+        # No advisory ignores are active. Fix new entries with `bun audit fix`.
         run: bun audit
