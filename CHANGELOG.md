@@ -32,6 +32,14 @@ versioning follows [SemVer](https://semver.org/).
 
 - Version bump 0.4.9 to 0.4.10.
 
+### Fixed
+
+- Bumped the locked `semver` versions to 6.3.2 and 7.8.6 in `bun.lock`
+  (GHSA-rfgr-cjwv-66j6, ReDoS in range parsing, pulled in through
+  `next > sharp` and `eslint-config-next > typescript-eslint`). `bun audit`
+  exits 0 again, so the scheduled Dependency audit workflow passes. The
+  audit workflow step comment was also rewritten in English.
+
 ## [0.4.9] - 2026-12-15
 
 ### Security
