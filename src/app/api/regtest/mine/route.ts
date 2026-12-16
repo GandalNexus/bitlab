@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { assertSameOrigin } from '@/lib/api-origin';
 import { getRegtestChain, persist } from '@/lib/regtest-engine/server';
 import { addressToScriptBcrt } from '@/lib/regtest-engine/chain';
 
@@ -6,6 +7,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
+  const csrf = assertSameOrigin(req);
+  if (csrf) return csrf;
   let body: { blocks?: unknown; address?: unknown };
   try {
     body = (await req.json()) as { blocks?: unknown; address?: unknown };

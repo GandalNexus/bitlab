@@ -818,8 +818,11 @@ function Bolt11Panel({ st }: { st: LnLabStatus }) {
     setInvoice('');
     try {
       const sats = parseInt(amount, 10);
-      if (!Number.isInteger(sats) || sats <= 0) throw new Error(t('Montant invalide.'));
-      const bolt11str = await lnLab.createInvoice(payeeNode, sats * 1000, memo, 3600);
+      // Plafond BOLT11 : le champ de montant encode des msat sur 32 bits.
+      if (!Number.isInteger(sats) || sats <= 0 || sats > 4_294_967)
+        throw new Error(t('Montant invalide (max 4 294 967 sats).'));
+      const note = memo.trim().slice(0, 100);
+      const bolt11str = await lnLab.createInvoice(payeeNode, sats * 1000, note, 3600);
       setInvoice(bolt11str);
       useBitquestMissionStore.getState().setLastBolt11(bolt11str);
       toast({

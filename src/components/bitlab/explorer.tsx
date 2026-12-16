@@ -159,10 +159,11 @@ function TxRow({ txid, fee, vsize }: { txid: string; fee?: number; vsize?: numbe
     }
   }, [hexQuery.data]);
 
-  if (external) {
+  const externalTxHref = /^[0-9a-f]{64}$/i.test(txid) ? `${external}/tx/${txid}` : null;
+  if (external && externalTxHref) {
     return (
       <a
-        href={`${external}/tx/${txid}`}
+        href={externalTxHref}
         target="_blank"
         rel="noreferrer"
         className="border-border hover:border-primary/40 hover:bg-primary/5 flex items-center gap-3 rounded-md border px-3 py-2 transition-colors"
@@ -251,10 +252,13 @@ function BlockRow({ block }: { block: BlockSummary }) {
     retry: 1,
   });
 
-  if (external) {
+  const externalBlockHref = /^[0-9a-f]{64}$/i.test(block.id)
+    ? `${external}/block/${block.id}`
+    : null;
+  if (external && externalBlockHref) {
     return (
       <a
-        href={`${external}/block/${block.id}`}
+        href={externalBlockHref}
         target="_blank"
         rel="noreferrer"
         className="border-border hover:border-primary/40 rounded-lg border p-3 transition-colors"

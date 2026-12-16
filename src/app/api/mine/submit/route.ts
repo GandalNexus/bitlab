@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { assertSameOrigin } from '@/lib/api-origin';
 import net from 'node:net';
 import dns from 'node:dns';
 import { createHash } from 'node:crypto';
@@ -251,6 +252,8 @@ function submitToPeer(
 }
 
 export async function POST(req: NextRequest) {
+  const csrf = assertSameOrigin(req);
+  if (csrf) return csrf;
   let body: { net?: string; block?: string };
   try {
     body = (await req.json()) as { net?: string; block?: string };

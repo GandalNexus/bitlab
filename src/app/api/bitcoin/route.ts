@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { assertSameOrigin } from '@/lib/api-origin';
 import { decodeRegtestHeader, isLocalHost, type RegtestCfg } from '@/lib/regtest';
 import {
   blockHashByHeight,
@@ -388,6 +389,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrf = assertSameOrigin(req);
+  if (csrf) return csrf;
   const path = req.nextUrl.searchParams.get('path');
   if (path !== 'tx') {
     return NextResponse.json(
